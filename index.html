@@ -187,9 +187,7 @@
 
     <!-- Main JavaScript Logic -->
     <script>
-        // ==========================================
         // Web App URL ที่ Deploy จาก Google Apps Script
-        // ==========================================
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwOiUZfrslrwncT7NPv4rYcnyJfURr0cGUJJ7xYFoCQ_LzqqJrTrsynbeIboCRFEffYSg/exec"; 
         
         // ตัวแปรเก็บข้อมูลทั้งหมดเพื่อใช้ในการ Filter โดยไม่ต้องโหลดใหม่
@@ -253,7 +251,7 @@
             const dropdown = document.getElementById('unitFilter');
             const uniqueUnits = [...new Set(data.map(item => item.unit).filter(unit => unit !== ""))];
             
-            uniqueUnits.sort().forEach(unit => {
+            uniqueUnits.sort((a, b) => a.localeCompare(b, 'th')).forEach(unit => {
                 const option = document.createElement('option');
                 option.value = unit;
                 option.textContent = unit;
@@ -287,7 +285,7 @@
                 sortAsc = !sortAsc; // สลับทิศทาง (มากไปน้อย / น้อยไปมาก)
             } else {
                 sortColumn = column;
-                sortAsc = true; // ค่าเริ่มต้นเรียงน้อยไปมาก (A-Z)
+                sortAsc = true; // ค่าเริ่มต้นเรียงน้อยไปมาก (เก่า -> ใหม่ หรือ ก -> ฮ)
             }
             
             // อัปเดตไอคอนลูกศร
@@ -304,29 +302,71 @@
             renderDashboard(currentData);
         }
 
+        // แปลงวันที่รูปแบบ วัน/เดือน/ปี (เช่น 9/7/2026 หรือ 9/7/2569) เป็น Timestamp
+        function parseDateToTimestamp(dateStr) {
+            if (!dateStr) return null;
+            const str = String(dateStr).trim();
+            if (str === '' || str === '-') return null;
+
+            // รองรับรูปแบบ D/M/YYYY หรือ D-M-YYYY
+            const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmyMatch) {
+                const day = parseInt(dmyMatch[1], 10);
+                const month = parseInt(dmyMatch[2], 10);
+                let year = parseInt(dmyMatch[3], 10);
+                if (year > 2400) year -= 543; // แปลง พ.ศ. เป็น ค.ศ.
+                const dt = new Date(year, month - 1, day);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            // รองรับรูปแบบ ISO YYYY-MM-DD
+            const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (isoMatch) {
+                let year = parseInt(isoMatch[1], 10);
+                const month = parseInt(isoMatch[2], 10);
+                const day = parseInt(isoMatch[3], 10);
+                if (year > 2400) year -= 543;
+                const dt = new Date(year, month - 1, day);
+                return isNaN(dt.getTime()) ? null : dt.getTime();
+            }
+
+            const parsed = Date.parse(str);
+            return isNaN(parsed) ? null : parsed;
+        }
+
         // ฟังก์ชันเรียงลำดับ Array จริงๆ
         function sortDataArray(column, isAsc) {
             currentData.sort((a, b) => {
-                let valA = a[column];
-                let valB = b[column];
+                if (column === 'date') {
+                    const timeA = parseDateToTimestamp(a.date);
+                    const timeB = parseDateToTimestamp(b.date);
 
-                if (column === 'budget') {
-                    valA = Number(valA) || 0;
-                    valB = Number(valB) || 0;
-                } else {
-                    valA = String(valA || '').toLowerCase();
-                    valB = String(valB || '').toLowerCase();
+                    // ให้รายการที่ไม่มีวันที่อยู่ด้านล่างสุดเสมอ
+                    if (timeA === null && timeB === null) return 0;
+                    if (timeA === null) return 1;
+                    if (timeB === null) return -1;
+
+                    if (timeA !== timeB) {
+                        return isAsc ? timeA - timeB : timeB - timeA;
+                    }
+                    return String(a.project || '').localeCompare(String(b.project || ''), 'th');
                 }
 
-                if (valA < valB) return isAsc ? -1 : 1;
-                if (valA > valB) return isAsc ? 1 : -1;
-                return 0;
+                if (column === 'budget') {
+                    const valA = Number(a.budget) || 0;
+                    const valB = Number(b.budget) || 0;
+                    return isAsc ? valA - valB : valB - valA;
+                }
+
+                const valA = String(a[column] || '');
+                const valB = String(b[column] || '');
+                const cmp = valA.localeCompare(valB, 'th');
+                return isAsc ? cmp : -cmp;
             });
         }
 
         // ฟังก์ชันสำหรับเปิด-ปิด รายละเอียดในมือถือ
         function toggleDetails(index) {
-            // ไม่ต้องทำงานถ้าหน้าจอใหญ่ (Desktop)
             if (window.innerWidth >= 768) return; 
 
             const detailsRow = document.getElementById(`details-${index}`);
