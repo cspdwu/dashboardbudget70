@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบข้อมูลงบประมาณองค์การนักศึกษา ม.วลัยลักษณ์ ปี 2570</title>
+    
+    <!-- Google Fonts: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#2563EB',    // น้ำเงิน
+                        secondary: '#10B981',  // เขียว
+                        background: '#F3F4F6'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Kanit', sans-serif; }
+        
+        /* Custom Scrollbar for Table Container */
+        .table-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .table-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .table-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .table-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #2563EB;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-background text-gray-800 min-h-screen flex flex-col">
+
+    <!-- Header Section -->
+    <header class="bg-primary text-white shadow-lg rounded-b-3xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 flex flex-col md:flex-row items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <div class="bg-white p-3 rounded-full text-primary shadow-inner">
+                    <i class="fa-solid fa-graduation-cap text-3xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold tracking-tight">ระบบข้อมูลงบประมาณ</h1>
+                    <p class="text-blue-100 text-sm md:text-base mt-1">องค์การนักศึกษา มหาวิทยาลัยวลัยลักษณ์ ปีงบประมาณ 2570</p>
+                </div>
+            </div>
+            
+            <!-- Filter Dropdown -->
+            <div class="mt-6 md:mt-0 w-full md:w-auto flex items-center bg-blue-700/50 p-2 rounded-xl border border-blue-500/30">
+                <i class="fa-solid fa-filter ml-2 mr-3 text-blue-200"></i>
+                <select id="unitFilter" onchange="applyFilter()" class="bg-transparent text-white focus:outline-none focus:ring-0 w-full md:w-64 appearance-none font-medium cursor-pointer placeholder-white text-sm md:text-base">
+                    <option value="all" class="text-gray-800">แสดงทุกหน่วยกิจกรรม</option>
+                    <!-- Options will be loaded dynamically -->
+                </select>
+                <i class="fa-solid fa-chevron-down mr-3 text-blue-200 text-sm"></i>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow">
+        
+        <!-- Loading State -->
+        <div id="loadingState" class="flex flex-col items-center justify-center py-20">
+            <div class="loader mb-4"></div>
+            <p class="text-gray-500 font-medium animate-pulse">กำลังโหลดข้อมูลจากระบบ...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorState" class="hidden bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-xl shadow-sm mb-6" role="alert">
+            <div class="flex items-center">
+                <i class="fa-solid fa-circle-exclamation text-2xl mr-3"></i>
+                <div>
+                    <p class="font-bold">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
+                    <p id="errorMessage" class="text-sm mt-1">กรุณาตรวจสอบการตั้งค่า URL หรือการเชื่อมต่อ</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Content (Hidden initially) -->
+        <div id="dashboardContent" class="hidden">
+            
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Card 1: จำนวนโครงการ -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center transition-transform hover:-translate-y-1 duration-300">
+                    <div class="bg-blue-100 text-primary p-4 rounded-xl mr-5">
+                        <i class="fa-solid fa-folder-open text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">จำนวนโครงการ</p>
+                        <p id="totalProjects" class="text-3xl font-bold text-gray-800">0</p>
+                    </div>
+                </div>
+
+                <!-- Card 2: งบประมาณทั้งหมด (ตามการกรอง) -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center transition-transform hover:-translate-y-1 duration-300">
+                    <div class="bg-emerald-100 text-secondary p-4 rounded-xl mr-5">
+                        <i class="fa-solid fa-coins text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">งบประมาณทั้งหมด (บาท)</p>
+                        <p id="totalBudget" class="text-3xl font-bold text-gray-800">0.00</p>
+                    </div>
+                </div>
+
+                <!-- Card 3: งบที่ได้รับอนุมัติ -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center transition-transform hover:-translate-y-1 duration-300">
+                    <div class="bg-indigo-100 text-indigo-600 p-4 rounded-xl mr-5">
+                        <i class="fa-solid fa-check-circle text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">งบที่ได้รับอนุมัติ (บาท)</p>
+                        <p id="approvedBudget" class="text-3xl font-bold text-gray-800">0.00</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Table Section -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-5 md:p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center">
+                        <i class="fa-solid fa-list-alt text-primary mr-2"></i> รายละเอียดโครงการที่อนุมัติ
+                    </h2>
+                    <span id="recordCount" class="text-xs font-semibold bg-blue-100 text-primary px-3 py-1 rounded-full">พบ 0 รายการ</span>
+                </div>
+                
+                <div class="overflow-x-auto table-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-sm uppercase tracking-wider border-b border-gray-200">
+                                <th class="px-4 md:px-6 py-4 font-medium w-3/5 md:w-2/5 cursor-pointer hover:bg-gray-200 transition-colors select-none" onclick="handleSort('project')">
+                                    <div class="flex items-center justify-between">ชื่อโครงการ <i id="sortIcon-project" class="fa-solid fa-sort text-gray-400 ml-2"></i></div>
+                                </th>
+                                <th class="px-6 py-4 font-medium cursor-pointer hover:bg-gray-200 transition-colors hidden md:table-cell select-none" onclick="handleSort('unit')">
+                                    <div class="flex items-center justify-between">หน่วยกิจกรรม <i id="sortIcon-unit" class="fa-solid fa-sort text-gray-400 ml-2"></i></div>
+                                </th>
+                                <th class="px-6 py-4 font-medium cursor-pointer hover:bg-gray-200 transition-colors hidden md:table-cell select-none" onclick="handleSort('date')">
+                                    <div class="flex items-center justify-between">วันจัดกิจกรรม <i id="sortIcon-date" class="fa-solid fa-sort text-gray-400 ml-2"></i></div>
+                                </th>
+                                <th class="px-4 md:px-6 py-4 font-medium cursor-pointer hover:bg-gray-200 transition-colors text-right select-none" onclick="handleSort('budget')">
+                                    <div class="flex items-center justify-end">งบประมาณ (บาท) <i id="sortIcon-budget" class="fa-solid fa-sort text-gray-400 ml-2"></i></div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-100 text-sm md:text-base">
+                            <!-- Data rows will be injected here via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- No Data State inside Table -->
+                <div id="noDataState" class="hidden flex flex-col items-center justify-center py-12 text-gray-400">
+                    <i class="fa-solid fa-box-open text-4xl mb-3"></i>
+                    <p>ไม่พบข้อมูลโครงการในหน่วยกิจกรรมนี้</p>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 text-center text-sm text-gray-400">
+        <p>องค์การนักศึกษา มหาวิทยาลัยวลัยลักษณ์ &copy; 2570</p>
+    </footer>
+
+    <!-- Main JavaScript Logic -->
+    <script>
+        // ==========================================
+        // Web App URL ที่ Deploy จาก Google Apps Script
+        // ==========================================
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwOiUZfrslrwncT7NPv4rYcnyJfURr0cGUJJ7xYFoCQ_LzqqJrTrsynbeIboCRFEffYSg/exec"; 
+        
+        // ตัวแปรเก็บข้อมูลทั้งหมดเพื่อใช้ในการ Filter โดยไม่ต้องโหลดใหม่
+        let globalData = [];
+        let currentData = [];
+        let sortColumn = '';
+        let sortAsc = true;
+
+        // ฟังก์ชันฟอร์แมตตัวเลขสกุลเงิน
+        const formatCurrency = (number) => {
+            return new Intl.NumberFormat('th-TH', { 
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2 
+            }).format(number);
+        };
+
+        // เริ่มโหลดข้อมูลเมื่อเปิดหน้าเว็บ
+        document.addEventListener('DOMContentLoaded', () => {
+            if(SCRIPT_URL === "YOUR_WEB_APP_URL_HERE") {
+                showError("ยังไม่ได้ตั้งค่า SCRIPT_URL ในโค้ด HTML <br> กรุณาเปลี่ยน YOUR_WEB_APP_URL_HERE ให้เป็น URL จาก Google Apps Script");
+                return;
+            }
+            fetchData();
+        });
+
+        // ดึงข้อมูลจาก Google Apps Script
+        async function fetchData() {
+            try {
+                const response = await fetch(SCRIPT_URL);
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const result = await response.json();
+                
+                if (result.status === "success") {
+                    globalData = result.data;
+                    currentData = [...globalData];
+                    setupDropdown(globalData);
+                    renderDashboard(currentData);
+                    
+                    // ปิดโหลดดิงและแสดงเนื้อหา
+                    document.getElementById('loadingState').classList.add('hidden');
+                    document.getElementById('dashboardContent').classList.remove('hidden');
+                } else {
+                    throw new Error(result.message || "ไม่สามารถดึงข้อมูลได้");
+                }
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                showError(error.message);
+            }
+        }
+
+        // แสดงกล่องแจ้งเตือน Error
+        function showError(message) {
+            document.getElementById('loadingState').classList.add('hidden');
+            document.getElementById('errorState').classList.remove('hidden');
+            document.getElementById('errorMessage').innerHTML = message;
+        }
+
+        // ตั้งค่าตัวเลือกใน Dropdown ไม่ให้ซ้ำกัน
+        function setupDropdown(data) {
+            const dropdown = document.getElementById('unitFilter');
+            const uniqueUnits = [...new Set(data.map(item => item.unit).filter(unit => unit !== ""))];
+            
+            uniqueUnits.sort().forEach(unit => {
+                const option = document.createElement('option');
+                option.value = unit;
+                option.textContent = unit;
+                option.className = "text-gray-800";
+                dropdown.appendChild(option);
+            });
+        }
+
+        // เมื่อผู้ใช้เลือก Dropdown
+        function applyFilter() {
+            const selectedUnit = document.getElementById('unitFilter').value;
+            let filteredData = globalData;
+            
+            if (selectedUnit !== 'all') {
+                filteredData = globalData.filter(item => item.unit === selectedUnit);
+            }
+            
+            currentData = [...filteredData];
+            
+            // หากมีการตั้งค่าการเรียงลำดับไว้ ให้เรียงข้อมูลตามนั้นก่อนแสดงผล
+            if (sortColumn) {
+                sortDataArray(sortColumn, sortAsc);
+            }
+            
+            renderDashboard(currentData);
+        }
+
+        // จัดการคลิกเรียงลำดับข้อมูลที่หัวตาราง
+        function handleSort(column) {
+            if (sortColumn === column) {
+                sortAsc = !sortAsc; // สลับทิศทาง (มากไปน้อย / น้อยไปมาก)
+            } else {
+                sortColumn = column;
+                sortAsc = true; // ค่าเริ่มต้นเรียงน้อยไปมาก (A-Z)
+            }
+            
+            // อัปเดตไอคอนลูกศร
+            ['project', 'unit', 'date', 'budget'].forEach(col => {
+                const icon = document.getElementById(`sortIcon-${col}`);
+                if (icon) {
+                    icon.className = col === sortColumn 
+                        ? (sortAsc ? 'fa-solid fa-sort-up text-primary ml-2' : 'fa-solid fa-sort-down text-primary ml-2') 
+                        : 'fa-solid fa-sort text-gray-400 ml-2';
+                }
+            });
+
+            sortDataArray(sortColumn, sortAsc);
+            renderDashboard(currentData);
+        }
+
+        // ฟังก์ชันเรียงลำดับ Array จริงๆ
+        function sortDataArray(column, isAsc) {
+            currentData.sort((a, b) => {
+                let valA = a[column];
+                let valB = b[column];
+
+                if (column === 'budget') {
+                    valA = Number(valA) || 0;
+                    valB = Number(valB) || 0;
+                } else {
+                    valA = String(valA || '').toLowerCase();
+                    valB = String(valB || '').toLowerCase();
+                }
+
+                if (valA < valB) return isAsc ? -1 : 1;
+                if (valA > valB) return isAsc ? 1 : -1;
+                return 0;
+            });
+        }
+
+        // ฟังก์ชันสำหรับเปิด-ปิด รายละเอียดในมือถือ
+        function toggleDetails(index) {
+            // ไม่ต้องทำงานถ้าหน้าจอใหญ่ (Desktop)
+            if (window.innerWidth >= 768) return; 
+
+            const detailsRow = document.getElementById(`details-${index}`);
+            const icon = document.getElementById(`icon-toggle-${index}`);
+            
+            if (detailsRow.classList.contains('hidden')) {
+                detailsRow.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            } else {
+                detailsRow.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            }
+        }
+
+        // วาดหน้าจอ (การ์ดสรุปผล และ ตาราง)
+        function renderDashboard(data) {
+            // 1. อัปเดตการ์ดสรุปผล
+            const totalProjects = data.length;
+            const totalBudget = data.reduce((sum, item) => sum + (Number(item.budget) || 0), 0);
+            
+            document.getElementById('totalProjects').innerText = new Intl.NumberFormat('th-TH').format(totalProjects);
+            document.getElementById('totalBudget').innerText = formatCurrency(totalBudget);
+            document.getElementById('approvedBudget').innerText = formatCurrency(totalBudget);
+            document.getElementById('recordCount').innerText = `พบ ${totalProjects} รายการ`;
+
+            // 2. อัปเดตตาราง
+            const tableBody = document.getElementById('tableBody');
+            const noDataState = document.getElementById('noDataState');
+            tableBody.innerHTML = '';
+            
+            if (data.length === 0) {
+                noDataState.classList.remove('hidden');
+            } else {
+                noDataState.classList.add('hidden');
+                
+                data.forEach((row, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-blue-50/50 transition-colors duration-200 group cursor-pointer md:cursor-default";
+                    
+                    // คลิกที่แถวเพื่อขยายรายละเอียดในมือถือ
+                    tr.onclick = () => {
+                        toggleDetails(index);
+                    };
+
+                    tr.innerHTML = `
+                        <td class="px-4 md:px-6 py-4 border-b border-gray-100">
+                            <div class="flex items-start justify-between">
+                                <div class="font-medium text-gray-800 pr-2">${row.project || '-'}</div>
+                                <!-- ไอคอนลูกศรแสดงผลเฉพาะมือถือ -->
+                                <div class="md:hidden mt-1 text-gray-400 shrink-0 ml-2">
+                                    <i id="icon-toggle-${index}" class="fa-solid fa-chevron-down transition-transform duration-300 text-sm"></i>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 border-b border-gray-100 hidden md:table-cell text-gray-600">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 whitespace-nowrap">
+                                ${row.unit || '-'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 border-b border-gray-100 hidden md:table-cell text-gray-600 whitespace-nowrap">
+                            ${row.date || '-'}
+                        </td>
+                        <td class="px-4 md:px-6 py-4 border-b border-gray-100 font-semibold text-gray-800 text-right whitespace-nowrap">
+                            ${formatCurrency(row.budget)}
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+
+                    // แถวรายละเอียดสำหรับมือถือ (จะซ่อนไว้เป็นค่าเริ่มต้น)
+                    const trDetails = document.createElement('tr');
+                    trDetails.id = `details-${index}`;
+                    trDetails.className = "hidden md:hidden bg-blue-50/30 border-b border-gray-100";
+                    trDetails.innerHTML = `
+                        <td colspan="2" class="px-4 py-3 shadow-inner">
+                            <div class="grid grid-cols-1 gap-3 text-sm">
+                                <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                                    <span class="text-gray-500 font-medium">หน่วยกิจกรรม:</span>
+                                    <span class="font-medium text-gray-800 bg-white border border-gray-200 px-2 py-0.5 rounded-md">${row.unit || '-'}</span>
+                                </div>
+                                <div class="flex justify-between items-center pt-0.5">
+                                    <span class="text-gray-500 font-medium">วันจัดกิจกรรม:</span>
+                                    <span class="text-gray-800">${row.date || '-'}</span>
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                    tableBody.appendChild(trDetails);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
